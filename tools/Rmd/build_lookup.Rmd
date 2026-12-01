@@ -19,7 +19,7 @@ library(bigsnpr) # for seq_log
 library(data.table)
 library(cowplot)
 
-knitr::opts_knit$set(root.dir="~/Data/mpp_data/mitosis/std_sex/")
+knitr::opts_knit$set(root.dir="~/Data/mpp_data/")
 ```
 
 # Creating folders and files
@@ -28,34 +28,17 @@ Builds a parameter grid that allows for fast assembly of whole chromosomes
 
 ```{r, params, include=T, eval=T, results=F, message=F, warning=F}
 
-#Ns <- paste(c(1e+3, 5e+3, 1e+4), sep=";")
-#Ts <- paste(0, sep=";")
-gens_sex <- 10
-gens_nosex <- 1e+4
-gens_sum <- gens_nosex + gens_sex
-num_cycles <- 50
-
-ends_nosex <- seq(from=gens_sum*num_cycles, to=0, by=-gens_sum)
-starts_sex <- seq(from=gens_sum*num_cycles, to=gens_sex, by=-gens_sum)
-ends_sex <- starts_sex - gens_sex
-starts_nosex <- ends_sex
-
-sexy_times <- sort(unique(c(starts_nosex,
-                            ends_nosex, 
-                            starts_sex, 
-                            ends_sex)), decreasing=F)
-Ts <- paste(sexy_times, collapse=";")
-Ns <- paste(rep(1e+4, length(sexy_times)), collapse=";")
+Ns <- paste(c(24e3, 16e3, 10e3, 14e3, 12e3, 8e3), collapse=";")
+Ts <- paste(c(0, 1e3, 4e3, 10e3, 20e3, 40e3), collapse=";")
 
 uL <- 1.25e-8
 uR <- 1.25e-8
 
 r <- round(c(0, seq_log(1e-8, 0.5, 71)), digits=12)
-s <- round(-c(0, seq_log(1e-6, 5e-3, 40)), digits=12)
+s <- round(-c(0, seq_log(1e-6, 1e-3, 50)), digits=12)
 
 params <- setDT(crossing(Ns, Ts, r, s, uL, uR))
 
-#params$Ns <- paste(params$Ns, 1.5e+4, 1.5e+5, 1.5e+3, 1.5e+4, sep=";")
 n_models <- nrow(params)
 
 fwrite(as.data.frame(r), "r.csv", col.names=F)
@@ -132,19 +115,25 @@ for(i in 1:n_models) {
   cat(u)
   cat("]\n")
   cat("  - name: recombination\n")
+  cat("    start_time: .inf\n")
   cat("    epochs:\n")
-  for(j in length(Ts):1) { # alternating asexual and sexual reproduction
-    cat("      - end_time: ")
-    cat(format(Ts[j], scientific=F))
-    cat("\n")
-    cat("        rates: [")
-    if(j %% 2 == 0) {
-      cat(r)
-    } else {
-      cat(r) 
-    }
-    cat("]\n")
-  }
+  cat("      - end_time: 0\n")
+  cat("        rates: [")
+  cat(format(r, scientific=F))
+  cat("]\n")
+  #cat("    epochs:\n")
+  #for(j in length(Ts):1) { # alternating asexual and sexual reproduction
+  #  cat("      - end_time: ")
+  #  cat(format(Ts[j], scientific=F))
+  #  cat("\n")
+  #  cat("        rates: [")
+  #  if(j %% 2 == 0) {
+  #    cat(r)
+  #  } else {
+  #    cat(r) 
+  #  }
+  #  cat("]\n")
+  #}
   cat("  - name: selection\n")
   cat("    start_time: .inf\n")
   cat("    epochs:\n")
@@ -169,10 +158,10 @@ cat("  - name: X\n")
 cat("    epochs:\n")
 for(j in length(Ts):1) {
   cat("      - end_time: ")
-  cat(Ts[j])
+  cat(format(Ts[j], scientific=F))
   cat("\n")
   cat("        start_size: ")
-  cat(Ns[j])
+  cat(format(Ns[j], scientific=F))
   cat("\n")
 }
 cat("metadata:\n")
@@ -204,7 +193,7 @@ For reference, the following script was run, not from this Rmd file but looping 
 #!/bin/bash
 f=$(find -name '*.yaml' | cut -d '/' -f 2)
 
-N=150000 # largest N in prescribed (scaled down) demography
+N=150000 # largest N in prescribed demography
 x=$(sed '23q;d' $f | cut -d : -f 2 | cut -d [ -f 2 | cut -d ] -f 1)
 s=$(echo "scale=10; $x" | bc)
 a=$(echo "scale=10; $N * $s" | bc)
@@ -239,7 +228,7 @@ n_models <- nrow(params)
 lookup_r <- unique(params$r)
 lookup_s <- unique(params$s)
 t <- max(as.numeric(strsplit(as.character(unique(params$Ts)), ";")[[1]]))
-sampling_times <- seq(from=t, to=0, by=-500) # no temporal sampling
+sampling_times <- 0 #seq(from=t, to=0, by=-500) 
 
 hrs <- as.data.frame(matrix(nrow=n_models, ncol=length(sampling_times)))
 hls <- as.data.frame(matrix(nrow=n_models, ncol=length(sampling_times)))
@@ -285,8 +274,6 @@ lookup_tbl$Generation <- as.numeric(lookup_tbl$Generation)
 
 # get pi0 from demography
 demo_models <- crossing(unique(params$Ns), unique(params$Ts))
-#demo_models <- cbind.data.frame(unique(params$Ns), pi0)
-#demo_models$model <- 1:nrow(demo_models)
 names(demo_models) <- c("Ns", "Ts")
 num_models <- nrow(demo_models)
 pi0 <- as.data.frame(matrix(nrow=num_models, ncol=length(sampling_times)))
@@ -317,7 +304,8 @@ lookup_tbl$B <- lookup_tbl$Hr / lookup_tbl$pi0
 # when in ne_bar_ss, equivalent generation in temporal model
 #lookup_tbl$Generation <- rep(sampling_times, nrow(lookup_tbl) / length(sampling_times)) 
 
-fwrite(lookup_tbl, "lookup_tbl_50x.csv.gz", compress="gzip") 
+setDT(lookup_tbl)
+fwrite(lookup_tbl, "lookup_tbl_fwdsims.csv.gz", compress="gzip") 
 ```
 
 

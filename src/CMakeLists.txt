@@ -3,7 +3,10 @@
 #   Gustavo V. Barroso
 # Created: 06/09/2022
 
-SET(momentspp_CPP
+#------------------------------------------------------------------------------
+# 1) Explicit source lists
+#------------------------------------------------------------------------------
+set(MOMENTS_SOURCES
   Log.cpp
   Graph.cpp
   Demes.cpp
@@ -11,9 +14,7 @@ SET(momentspp_CPP
   SumStatsLibrary.cpp
   AbstractOperator.cpp
   Drift.cpp
-  #Migration.cpp
   Mutation.cpp
-  #Admixture.cpp
   Selection.cpp
   Recombination.cpp
   Epoch.cpp
@@ -22,22 +23,56 @@ SET(momentspp_CPP
   main.cpp
 )
 
-SET(twoLocusSim_CPP
+set(TWOLOCUS_SOURCES
   twoLocusSim.cpp
 )
 
-ADD_EXECUTABLE (momentspp ${momentspp_CPP})
-ADD_EXECUTABLE (twoLocusSim ${twoLocusSim_CPP})
+#------------------------------------------------------------------------------
+# 2) Build momentspp
+#------------------------------------------------------------------------------
+add_executable(momentspp ${MOMENTS_SOURCES})
+target_compile_features(momentspp PRIVATE cxx_std_23)
+target_include_directories(momentspp PRIVATE ${EXTRA_INCLUDES})
+target_link_libraries(momentspp PRIVATE
+  Boost::iostreams
+  yaml-cpp
+  GSL::gsl
+  GSL::gslcblas
+  ${MPFR_LIB}
+  ${GMP_LIB}
+  ${BPP_CORE3_LIB}
+)
 
-SET(momentspp-targets momentspp twoLocusSim)
+# Inject OpenMP flags if available
+if (TARGET momentspp_openmp_flags)
+  target_link_libraries(momentspp PRIVATE momentspp_openmp_flags)
+endif()
 
-FOREACH (target ${momentspp-targets})
-	TARGET_LINK_LIBRARIES(${target} ${BPP_LIBS_SHARED})
-	TARGET_LINK_LIBRARIES(${target} ${YAML_CPP_LIBRARIES})
-	TARGET_LINK_LIBRARIES(${target} GSL::gsl GSL::gslcblas)
-	TARGET_LINK_LIBRARIES(${target} Boost::iostreams)
-        #TARGET_LINK_LIBRARIES (${target} Threads::Threads)
-ENDFOREACH (target)
+#------------------------------------------------------------------------------
+# 3) Build twoLocusSim
+#------------------------------------------------------------------------------
+add_executable(twoLocusSim ${TWOLOCUS_SOURCES})
+target_compile_features(twoLocusSim PRIVATE cxx_std_23)
+target_include_directories(twoLocusSim PRIVATE ${EXTRA_INCLUDES})
+target_link_libraries(twoLocusSim PRIVATE
+  Boost::iostreams
+  yaml-cpp
+  GSL::gsl
+  GSL::gslcblas
+  ${MPFR_LIB}
+  ${GMP_LIB}
+  ${BPP_CORE3_LIB}
+)
 
-INSTALL(TARGETS ${momentspp-targets} DESTINATION ${CMAKE_INSTALL_BINDIR})
+# Inject OpenMP flags if available
+if (TARGET momentspp_openmp_flags)
+  target_link_libraries(twoLocusSim PRIVATE momentspp_openmp_flags)
+endif()
 
+#------------------------------------------------------------------------------
+# 4) Install rules
+#------------------------------------------------------------------------------
+install(
+  TARGETS momentspp twoLocusSim
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
