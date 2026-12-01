@@ -1,85 +1,156 @@
+
+# syntax=docker/dockerfile:1
+
+# ============================================================
+# STAGE 1: BUILD
+# ============================================================
+
 FROM debian:bookworm-slim AS build
 
-ARG NCORES=1
+ARG DEBIAN_FRONTEND=noninteractive
 
+# Build configuration
+ARG NCORES=1
 ARG EIGEN_VERSION=3.4
+
+# Pinned Bio++ dependencies
 ARG BPP_CORE_VERSION=9f8d3e2300afb1d4a9e06c0a99ac3c7aeba03581
 ARG BPP_SEQ_VERSION=fe03cf8c41508bf31199e052116e31d2e4beca02
 ARG BPP_PHYL_VERSION=1b16ca9028f7a06fb15fc64ae82d5c57d970be64
-ARG YAML_CPP_VERSION=0.8.0
-ARG BPP_MPP_CMAKE_ARGS="\
-    -DCMAKE_INSTALL_PREFIX=/usr/local \
-    -DCMAKE_PREFIX_PATH=/usr/local \
-    -DCMAKE_INSTALL_RPATH=/usr/local \
-    -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE \
-    "
 
-RUN \
-    set -ex; \
+ARG YAML_CPP_VERSION=0.8.0
+
+# Common CMake configuration
+ARG BPP_MPP_CMAKE_ARGS="-DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_PREFIX_PATH=/usr/local -DCMAKE_INSTALL_RPATH=/usr/local/lib -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON"
+
+# ------------------------------------------------------------
+# Install build tools and ALL required development libraries
+# ------------------------------------------------------------
+
+RUN set -eux; \
     apt-get update; \
-    apt-get install -y build-essential cmake git libboost-iostreams-dev libgsl-dev; \
+    apt-get install -y --no-install-recommends \
+        build-essential \
+        cmake \
+        git \
+        ca-certificates \
+        pkg-config \
+        libboost-iostreams-dev \
+        libgsl-dev \
+        libmpfr-dev \
+        libgmp-dev; \
     rm -rf /var/lib/apt/lists/*
 
-RUN set -ex; \
+# Allow build tools to find locally installed libraries
+ENV LD_LIBRARY_PATH=/usr/local/lib
+
+WORKDIR /tmp/dependencies
+
+# ============================================================
+# 1. EIGEN
+# ============================================================
+
+RUN set -eux; \
     git clone https://gitlab.com/libeigen/eigen.git; \
-    cd eigen; git checkout "${EIGEN_VERSION}"; \
-    mkdir build; cd build; cmake ..; make -j "${NCORES}"; make install; \
-    cd /; rm -rf eigen
+    git -C eigen checkout "${EIGEN_VERSION}"; \
+    cmake -S eigen -B eigen/build \
+        -DCMAKE_INSTALL_PREFIX=/usr/local; \
+    cmake --build eigen/build --parallel "${NCORES}"; \
+    cmake --install eigen/build; \
+    rm -rf eigen
 
-RUN set -ex; \
+# ============================================================
+# 2. BIO++ CORE
+# ============================================================
+
+RUN set -eux; \
     git clone https://github.com/BioPP/bpp-core.git; \
-    cd bpp-core; git checkout "${BPP_CORE_VERSION}"; \
-    mkdir build; cd build; cmake ${BPP_MPP_CMAKE_ARGS} ..; \
-    make -j "${NCORES}"; make install; \
-    cd /; rm -rf bpp-core
+    git -C bpp-core checkout "${BPP_CORE_VERSION}"; \
+    cmake -S bpp-core -B bpp-core/build ${BPP_MPP_CMAKE_ARGS}; \
+    cmake --build bpp-core/build --parallel "${NCORES}"; \
+    cmake --install bpp-core/build; \
+    rm -rf bpp-core
 
-# Depends on bpp-core
-RUN set -ex; \
+# ============================================================
+# 3. BIO++ SEQUENCE
+# ============================================================
+
+RUN set -eux; \
     git clone https://github.com/BioPP/bpp-seq.git; \
-    cd bpp-seq; git checkout "${BPP_SEQ_VERSION}"; \
-    mkdir build; cd build; cmake ${BPP_MPP_CMAKE_ARGS} ..; \
-    make -j "${NCORES}"; make install; \
-    cd /; rm -rf bpp-seq
+    git -C bpp-seq checkout "${BPP_SEQ_VERSION}"; \
+    cmake -S bpp-seq -B bpp-seq/build ${BPP_MPP_CMAKE_ARGS}; \
+    cmake --build bpp-seq/build --parallel "${NCORES}"; \
+    cmake --install bpp-seq/build; \
+    rm -rf bpp-seq
 
-# Depends on bpp-core, bpp-seq, and eigen
-RUN set -ex; \
+# ============================================================
+# 4. BIO++ PHYLOGENETICS
+# ============================================================
+
+RUN set -eux; \
     git clone https://github.com/BioPP/bpp-phyl.git; \
-    cd bpp-phyl; git checkout "${BPP_PHYL_VERSION}"; \
-    mkdir build; cd build; cmake ${BPP_MPP_CMAKE_ARGS} ..; \
-    make -j "${NCORES}"; make install; \
-    cd /; rm -rf bpp-phyl
+    git -C bpp-phyl checkout "${BPP_PHYL_VERSION}"; \
+    cmake -S bpp-phyl -B bpp-phyl/build ${BPP_MPP_CMAKE_ARGS}; \
+    cmake --build bpp-phyl/build --parallel "${NCORES}"; \
+    cmake --install bpp-phyl/build; \
+    rm -rf bpp-phyl
 
-# Depends on bpp-core, bpp-seq, and eigen
-RUN set -ex; \
+# ============================================================
+# 5. YAML-CPP
+# ============================================================
+
+RUN set -eux; \
     git clone https://github.com/jbeder/yaml-cpp.git; \
-    cd yaml-cpp; git checkout "${YAML_CPP_VERSION}"; \
-    mkdir build; cd build; cmake ..; make -j "${NCORES}"; make install; \
-    cd /; rm -rf yaml-cpp
+    git -C yaml-cpp checkout "${YAML_CPP_VERSION}"; \
+    cmake -S yaml-cpp -B yaml-cpp/build \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_PREFIX_PATH=/usr/local; \
+    cmake --build yaml-cpp/build --parallel "${NCORES}"; \
+    cmake --install yaml-cpp/build; \
+    rm -rf yaml-cpp
 
-# Change to the build dir
+# ============================================================
+# 6. BUILD MOMENTSPP
+# ============================================================
+
 WORKDIR /opt/momentspp
 
-# Add the necessary files for building momentspp
-ADD src src
-ADD CMakeLists.txt .
+COPY src/ src/
+COPY CMakeLists.txt .
 
-# Build momentspp
-RUN set -ex; \
-    mkdir build; cd build; cmake ${BPP_MPP_CMAKE_ARGS} ..; \
-    make -j "${NCORES}"; make install
+RUN set -eux; \
+    cmake -S . -B build ${BPP_MPP_CMAKE_ARGS}; \
+    cmake --build build --parallel "${NCORES}"; \
+    cmake --install build; \
+    find /usr/local/lib -type f -name '*.a' -delete; \
+    ldconfig
 
-# Remove static libs before creating final build
-RUN find /usr/local/lib -type f -name '*.a' -delete
-
+# ============================================================
+# STAGE 2: RUNTIME
+# ============================================================
 
 FROM debian:bookworm-slim AS final
-COPY --from=build /usr/local/lib /usr/local/lib
-COPY --from=build /usr/local/bin /usr/local/bin
 
-RUN \
-    set -ex; \
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Install runtime dependencies, including MPFR and GMP
+RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends libboost-iostreams1.74.0 libgomp1 libgsl27; \
+    apt-get install -y --no-install-recommends \
+        libboost-iostreams1.74.0 \
+        libgomp1 \
+        libgsl27 \
+        libmpfr6 \
+        libgmp10; \
     rm -rf /var/lib/apt/lists/*
 
+# Copy compiled libraries and executables
+COPY --from=build /usr/local/lib/ /usr/local/lib/
+COPY --from=build /usr/local/bin/ /usr/local/bin/
+
+# Register shared libraries
+RUN ldconfig
+
+# Default executable
 ENTRYPOINT ["momentspp"]
+
