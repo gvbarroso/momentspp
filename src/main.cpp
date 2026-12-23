@@ -28,7 +28,7 @@ int main(int argc, char *argv[]) {
   std::cout << std::endl;
   std::cout << "******************************************************************" << std::endl;
   std::cout << "*                                                                *" << std::endl;
-  std::cout << "*                  moments++  version 0.1                      *" << std::endl;
+  std::cout << "*                  moments++  version 0.1                        *" << std::endl;
   std::cout << "*                                                                *" << std::endl;
   std::cout << "*                                                                *" << std::endl;
   std::cout << "*            Two-site recursions                                 *" << std::endl;
@@ -36,7 +36,7 @@ int main(int argc, char *argv[]) {
   std::cout << "*            Moment by moment                                    *" << std::endl;
   std::cout << "*                                                                *" << std::endl;
   std::cout << "*                                                                *" << std::endl;
-  std::cout << "* Authors: G. V. Barroso                 Last Modif. 14/Mar/2025 *" << std::endl;
+  std::cout << "* Authors: G. V. Barroso                 Last Modif. 23/Dec/2026 *" << std::endl;
   std::cout << "*          A. P. Ragsdale                                        *" << std::endl;
   std::cout << "*                                                                *" << std::endl;
   std::cout << "******************************************************************" << std::endl;

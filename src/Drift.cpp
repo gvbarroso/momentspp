@@ -1,7 +1,7 @@
 /*
  * Authors: Gustavo V. Barroso
  * Created: 09/08/2022
- * Last modified: 30/05/2024
+ * Last modified: 23/12/2026
  *
  */
 
@@ -424,10 +424,12 @@ void Drift::setUpMatrices_(const SumStatsLibrary& sslib)
             sslib.dropFactorIds(factorIds, id, 2);
 
             col = sslib.findCompressedIndex(sslib.getMoment("Dr",  { id, id }, factorIds));
-            coeffs.emplace_back(Eigen::Triplet<long double>(row, col, -popIdPower / 4.));
+            coeffs.emplace_back(Eigen::Triplet<long double>(row, col, -popIdPower / 2.)); // NOTE from -k/4 to -k/2 after claude flagging
 
             if(popIdPower > 1)
             {
+              sslib.dropFactorIds(factorIds, id, 1); // NOTE drops another factor id after claude flagging
+
               col = sslib.findCompressedIndex(sslib.getMoment("pi2", (*it)->getPopIndices(), factorIds));
               coeffs.emplace_back(Eigen::Triplet<long double>(row, col, (popIdPower * (popIdPower - 1)) / 2.));
             }

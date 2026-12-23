@@ -138,7 +138,7 @@ endif()
 # 6) GSL, Eigen3, yaml-cpp, MPFR, GMP
 #------------------------------------------------------------------------------
 find_package(GSL       REQUIRED)
-find_package(Eigen3    3.4 REQUIRED NO_MODULE)
+find_package(Eigen3    REQUIRED NO_MODULE)
 find_package(yaml-cpp  REQUIRED)
 
 find_library(MPFR_LIB mpfr REQUIRED PATHS "$ENV{HOME}/.local/lib")
@@ -197,8 +197,8 @@ set(EXTRA_LIBS
 # 11) macOS rpath suppression for relocatable installs (optional)
 #------------------------------------------------------------------------------
 if(APPLE)
-  set(CMAKE_INSTALL_RPATH "")
-  set(CMAKE_SKIP_RPATH TRUE)
+  set(CMAKE_SKIP_RPATH FALSE)
+  set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 endif()
 
 #------------------------------------------------------------------------------
